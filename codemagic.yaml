@@ -18,6 +18,9 @@ workflows:
         GITHUB_REPOSITORY_OWNER: aosire
         GITHUB_REPOSITORY: aosire/Trio
         GITHUB_SERVER_URL: https://github.com
+        # Signing files made with the MATCH_PASSWORD in the "trio" group. They live on their own branch of
+        # Match-Secrets, because the files on its default branch use an older password that is lost.
+        MATCH_GIT_BRANCH: codemagic
       xcode: 27.2
     scripts:
       - name: Check the settings are present
@@ -48,8 +51,10 @@ workflows:
           # keep match from printing its parameters, as the GitHub build does
           printer="$(bundle exec ruby -e 'puts Gem::Specification.find_by_name("fastlane").gem_dir')/match/lib/match/table_printer.rb"
           sed -i "" "/puts(Terminal::Table.new(params))/d" "$printer"
-      - name: Check Apple access, agreements and signing storage
-        script: bundle exec fastlane validate_secrets
+      # Creates the certificate and profiles on the first run and reuses them afterwards. Also fails early if
+      # Apple rejects the key or an agreement is unsigned.
+      - name: Check Apple access and prepare signing files
+        script: bundle exec fastlane certs
       - name: Build Trio
         script: bundle exec fastlane build_trio
       - name: Upload to TestFlight
